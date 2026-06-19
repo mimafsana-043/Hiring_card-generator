@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light" />
+  <title>Responsive Job Hiring Poster Editor</title>
+
+  <style>
+    :root {
+      --bg: #eaf4f7;
+      --panel: rgba(255, 255, 255, 0.82);
+      --text: #243447;
+      --muted: #6d7785;
+      --accent: #39bfd1;
+      --accent-dark: #18a6bb;
+      --green: #119a55;
+      --border: rgba(36, 52, 71, 0.14);
+      --shadow: 0 24px 50px rgba(42, 69, 86, 0.16);
+      --radius: 28px;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-width: 280px;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      font-family: Arial, Helvetica, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(57, 191, 209, 0.10), transparent 28%),
+        radial-gradient(circle at bottom right, rgba(24, 166, 187, 0.09), transparent 26%),
+        var(--bg);
+    }
+
+    button,
+    input,
+    textarea {
+      font: inherit;
+    }
+
+    img {
+      max-width: 100%;
+    }
+
+    .app {
+      width: min(100%, 1600px);
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin-inline: auto;
+      padding: clamp(10px, 1.7vw, 24px);
+      display: grid;
+      grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+      gap: clamp(12px, 1.7vw, 24px);
+      align-items: start;
+    }
+
+    .editor,
+    .poster-shell {
+      min-width: 0;
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      border-radius: clamp(20px, 2.2vw, 32px);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .editor {
+      position: sticky;
+      top: clamp(10px, 1.7vw, 24px);
+      max-height: calc(100dvh - clamp(20px, 3.4vw, 48px));
+      overflow: auto;
+      padding: clamp(16px, 2vw, 24px);
+      scrollbar-width: thin;
+      scrollbar-color: rgba(36, 52, 71, 0.22) transparent;
+    }
+
+    .editor-header {
+      margin-bottom: 18px;
+    }
+
+    .editor h1 {
+      margin: 0;
+      font-size: clamp(23px, 2vw, 29px);
+      line-height: 1.12;
+      letter-spacing: -0.025em;
+    }
+
+    .editor p {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    .editor-fields {
+      display: grid;
+      gap: 15px;
+    }
+
+    .field {
+      min-width: 0;
+      display: grid;
+      gap: 7px;
+    }
+
+    .field label {
+      color: #344054;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .field input,
+    .field textarea {
+      width: 100%;
+      min-width: 0;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      outline: none;
+      padding: 12px 13px;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.96);
+      transition: border-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    .field input:focus,
+    .field textarea:focus {
+      border-color: rgba(57, 191, 209, 0.9);
+      box-shadow: 0 0 0 4px rgba(57, 191, 209, 0.12);
+    }
+
+    .field textarea {
+      min-height: 132px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+
+    .hint {
+      margin-top: -1px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .button-row {
+      margin-top: 17px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    button {
+      min-height: 44px;
+      border: 0;
+      border-radius: 999px;
+      padding: 11px 17px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    button:focus-visible {
+      outline: 3px solid rgba(57, 191, 209, 0.32);
+      outline-offset: 3px;
+    }
+
+    .primary {
+      color: #fff;
+      background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+      box-shadow: 0 10px 22px rgba(24, 166, 187, 0.22);
+    }
+
+    .poster-shell {
+      width: 100%;
+      min-height: calc(100dvh - clamp(20px, 3.4vw, 48px));
+      padding: clamp(10px, 1.6vw, 20px);
+      display: grid;
+      place-items: center;
+      overflow: auto;
+    }
+
+    /*
+      The poster remains a true 1:1 square at every screen size.
+      JavaScript updates --u to 1% of the current poster width, so all
+      absolute positions, spacing and type scale proportionally.
+    */
+    .poster {
+      --u: 1cqw;
+      container-type: inline-size;
+      position: relative;
+      isolation: isolate;
+      width: min(100%, 780px);
+      aspect-ratio: 1 / 1;
+      overflow: hidden;
+      border-radius: calc(var(--u) * 1.1);
+      background:
+        radial-gradient(circle at 16% 86%, rgba(57, 191, 209, 0.13), transparent 28%),
+        linear-gradient(150deg, #eff9fb 0%, #eaf4f7 55%, #dff0f4 100%);
+      box-shadow: 0 16px 34px rgba(42, 69, 86, 0.13);
+    }
+
+    .poster::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      box-shadow: inset 0 0 0 1px rgba(36, 52, 71, 0.05);
+    }
+
+    .top-brand {
+      position: absolute;
+      z-index: 5;
+      top: calc(var(--u) * 3.1);
+      left: calc(var(--u) * 3.1);
+      width: calc(var(--u) * 38);
+      display: flex;
+      align-items: center;
+      gap: calc(var(--u) * 1.8);
+    }
+
+    .brand-mark {
+      flex: 0 0 auto;
+      width: calc(var(--u) * 8.2);
+      height: calc(var(--u) * 8.2);
+      overflow: hidden;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 calc(var(--u) * 1.05) calc(var(--u) * 2.6) rgba(32, 57, 75, 0.13);
+    }
+
+    .brand-mark img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+
+    .brand-name {
+      min-width: 0;
+      max-width: calc(var(--u) * 28);
+      overflow: hidden;
+      color: var(--green);
+      font-size: calc(var(--u) * 3.6);
+      font-weight: 800;
+      font-style: italic;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .brand-name.is-long {
+      font-size: calc(var(--u) * 2.8);
+    }
+
+    .top-right-logo {
+      position: absolute;
+      z-index: 5;
+      top: calc(var(--u) * 2.8);
+      right: calc(var(--u) * 2.8);
+      width: calc(var(--u) * 12);
+      height: calc(var(--u) * 12);
+      overflow: hidden;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 calc(var(--u) * 1.25) calc(var(--u) * 3.05) rgba(32, 57, 75, 0.18);
+    }
+
+    .top-right-logo img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+
+    .hiring {
+      position: absolute;
+      z-index: 4;
+      top: calc(var(--u) * 14.2);
+      left: calc(var(--u) * 6.1);
+      color: var(--accent);
+      font-size: calc(var(--u) * 12.3);
+      font-weight: 900;
+      line-height: 0.92;
+      letter-spacing: -0.065em;
+    }
+
+    .job-pill {
+      position: absolute;
+      z-index: 6;
+      top: calc(var(--u) * 28.6);
+      right: calc(var(--u) * 4.3);
+      width: calc(var(--u) * 49);
+      min-height: calc(var(--u) * 8.5);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: calc(var(--u) * 1.6);
+      padding: calc(var(--u) * 1.6) calc(var(--u) * 2.6);
+      border-radius: calc(var(--u) * 8);
+      color: #253546;
+      background: #fff;
+      box-shadow:
+        0 calc(var(--u) * 1.25) 0 rgba(0, 0, 0, 0.018),
+        0 calc(var(--u) * 2.2) calc(var(--u) * 3.6) rgba(54, 81, 96, 0.16);
+    }
+
+    #jobTitlePreview {
+      min-width: 0;
+      overflow: hidden;
+      font-size: calc(var(--u) * 4.1);
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #jobTitlePreview.is-medium {
+      font-size: calc(var(--u) * 3.45);
+    }
+
+    #jobTitlePreview.is-long {
+      font-size: calc(var(--u) * 2.75);
+    }
+
+    .magnifier {
+      position: relative;
+      flex: 0 0 auto;
+      width: calc(var(--u) * 3.05);
+      height: calc(var(--u) * 3.05);
+      border: calc(var(--u) * 0.38) solid #253546;
+      border-radius: 50%;
+    }
+
+    .magnifier::after {
+      content: "";
+      position: absolute;
+      right: calc(var(--u) * -1.15);
+      bottom: calc(var(--u) * -0.5);
+      width: calc(var(--u) * 1.8);
+      height: calc(var(--u) * 0.38);
+      border-radius: 999px;
+      background: #253546;
+      transform: rotate(45deg);
+      transform-origin: center;
+    }
+
+    .megaphone-wrap {
+      position: absolute;
+      z-index: 2;
+      left: calc(var(--u) * -4.4);
+      bottom: calc(var(--u) * 0.3);
+      width: calc(var(--u) * 58);
+      height: calc(var(--u) * 55);
+      transform: rotate(-5deg);
+      transform-origin: bottom left;
+      filter: drop-shadow(0 calc(var(--u) * 2.3) calc(var(--u) * 2.5) rgba(42, 69, 86, 0.10));
+      pointer-events: none;
+    }
+
+    .megaphone-wrap::before {
+      content: "";
+      position: absolute;
+      z-index: 0;
+      top: 12%;
+      right: 7%;
+      bottom: 4%;
+      left: 5%;
+      border-radius: 44% 40% 46% 38%;
+      opacity: 0.72;
+      background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.60), rgba(255, 255, 255, 0.10) 55%, transparent 75%);
+      filter: blur(calc(var(--u) * 2.3));
+    }
+
+    .megaphone-wrap img {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: contain;
+      object-position: center bottom;
+      filter: contrast(1.06) brightness(0.98);
+    }
+
+    .info-card {
+      position: absolute;
+      z-index: 4;
+      top: calc(var(--u) * 40.5);
+      right: calc(var(--u) * 7.6);
+      width: calc(var(--u) * 43.4);
+      height: calc(var(--u) * 49);
+      overflow: hidden;
+      border-radius: calc(var(--u) * 3.85);
+      padding: calc(var(--u) * 2.8) calc(var(--u) * 3.1) calc(var(--u) * 2.55);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: #fff;
+      box-shadow: 0 calc(var(--u) * 2.3) calc(var(--u) * 4.65) rgba(53, 80, 96, 0.14);
+    }
+
+    .info-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: calc(var(--u) * 0.9);
+      background: linear-gradient(90deg, var(--accent), var(--accent-dark));
+    }
+
+    .requirements {
+      min-height: 0;
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+    }
+
+    .requirements h2 {
+      flex: 0 0 auto;
+      margin: 0 0 calc(var(--u) * 1.35);
+      color: #1f2d3a;
+      font-size: calc(var(--u) * 2.3);
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: 0.01em;
+    }
+
+    .requirements ul {
+      min-height: 0;
+      margin: 0;
+      padding-left: calc(var(--u) * 2.55);
+      overflow: auto;
+      color: #4f5964;
+      font-size: calc(var(--u) * 2.05);
+      line-height: 1.38;
+      overflow-wrap: anywhere;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(36, 52, 71, 0.18) transparent;
+    }
+
+    .requirements li + li {
+      margin-top: calc(var(--u) * 1.05);
+    }
+
+    .card-bottom {
+      flex: 0 0 auto;
+      padding-top: calc(var(--u) * 1.25);
+    }
+
+    .join-copy {
+      margin: 0;
+      color: var(--accent);
+      text-align: center;
+      font-size: calc(var(--u) * 4.05);
+      font-weight: 900;
+      line-height: 0.9;
+      letter-spacing: -0.045em;
+    }
+
+    .contact {
+      padding-top: calc(var(--u) * 1.45);
+      text-align: center;
+    }
+
+    .contact strong {
+      display: block;
+      margin-bottom: calc(var(--u) * 0.55);
+      color: #253546;
+      font-size: calc(var(--u) * 2.18);
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .contact span {
+      display: block;
+      overflow: hidden;
+      color: var(--accent-dark);
+      font-size: calc(var(--u) * 1.7);
+      font-weight: 700;
+      line-height: 1.2;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .image-fallback {
+      display: grid !important;
+      place-items: center;
+      color: #fff;
+      background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    @media (min-width: 981px) {
+      .poster {
+        width: min(100%, 780px, calc(100dvh - 76px));
+      }
+    }
+
+    @media (max-width: 1100px) {
+      .app {
+        grid-template-columns: minmax(280px, 330px) minmax(0, 1fr);
+      }
+    }
+
+    @media (max-width: 980px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      .editor {
+        position: static;
+        max-height: none;
+        overflow: visible;
+      }
+
+      .editor-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .field-description,
+      .field-logo {
+        grid-column: 1 / -1;
+      }
+
+      .poster-shell {
+        min-height: auto;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .app {
+        padding: 8px;
+        gap: 10px;
+      }
+
+      .editor,
+      .poster-shell {
+        border-radius: 20px;
+      }
+
+      .editor {
+        padding: 15px;
+      }
+
+      .editor-fields {
+        grid-template-columns: 1fr;
+        gap: 13px;
+      }
+
+      .field-description,
+      .field-logo {
+        grid-column: auto;
+      }
+
+      .field textarea {
+        min-height: 116px;
+      }
+
+      .button-row,
+      .button-row button {
+        width: 100%;
+      }
+
+      .poster-shell {
+        padding: 7px;
+      }
+    }
+
+    @media (max-width: 360px) {
+      .editor h1 {
+        font-size: 21px;
+      }
+
+      .editor p,
+      .field input,
+      .field textarea {
+        font-size: 13px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="app">
+    <section class="editor" aria-labelledby="editorTitle">
+      <div class="editor-header">
+        <h1 id="editorTitle">Editable Hiring Poster</h1>
+        <p>Update the company name, job title, requirements, email and logo. The preview scales automatically on desktop, tablet and mobile.</p>
+      </div>
+
+      <div class="editor-fields">
+        <div class="field">
+          <label for="companyName">Company Name</label>
+          <input id="companyName" type="text" value="ACI Motors" autocomplete="organization" />
+        </div>
+
+        <div class="field">
+          <label for="jobTitle">Job Title</label>
+          <input id="jobTitle" type="text" value="Project Manager" />
+        </div>
+
+        <div class="field field-description">
+          <label for="jobDescription">Job Description</label>
+          <textarea id="jobDescription">A Master's degree
+5-7 Years Experience
+PMP Certification is required</textarea>
+        </div>
+
+        <div class="field">
+          <label for="contactEmailInput">Contact Email</label>
+          <input id="contactEmailInput" type="email" value="career@acimotors.com" autocomplete="email" />
+        </div>
+
+        <div class="field field-logo">
+          <label for="logoUpload">Company Logo</label>
+          <input id="logoUpload" type="file" accept="image/*" />
+          <div class="hint">A square or circular PNG/JPG gives the best result.</div>
+        </div>
+      </div>
+
+      <div class="button-row">
+        <button class="primary" id="resetBtn" type="button">Reset Defaults</button>
+      </div>
+    </section>
+
+    <section class="poster-shell" aria-label="Responsive poster preview">
+      <div class="poster" id="poster">
+        <div class="top-brand">
+          <div class="brand-mark">
+            <img id="brandLogo" alt="Company logo" />
+          </div>
+          <div class="brand-name" id="brandName">ACI Motors</div>
+        </div>
+
+        <div class="top-right-logo">
+          <img id="cornerLogo" src="VH_Logo.jpg" alt="Partner logo" />
+        </div>
+
+        <div class="hiring">HIRING</div>
+
+        <div class="job-pill">
+          <span id="jobTitlePreview">Project Manager</span>
+          <span class="magnifier" aria-hidden="true"></span>
+        </div>
+
+        <div class="megaphone-wrap" aria-hidden="true">
+          <img id="megaphoneImage" src="hiring_mike_transparent.png" alt="" />
+        </div>
+
+        <div class="info-card">
+          <div class="requirements">
+            <h2>Job Requirements</h2>
+            <ul id="requirementsList"></ul>
+          </div>
+
+          <div class="card-bottom">
+            <div class="join-copy">LET'S JOIN<br />WITH US!</div>
+            <div class="contact">
+              <strong>Drop Your CV</strong>
+              <span id="contactEmail">career@acimotors.com</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const defaultLogoSvg = `
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+        <rect width="128" height="128" rx="64" fill="#ffffff"/>
+        <circle cx="64" cy="64" r="55" fill="#eaf8ef"/>
+        <text x="64" y="76" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="38" font-weight="800" fill="#119a55">ACI</text>
+      </svg>`;
+
+    const defaultLogoUrl = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(defaultLogoSvg)}`;
+
+    const defaults = {
+      companyName: "ACI Motors",
+      jobTitle: "Project Manager",
+      jobDescription: `A Master's degree
+5-7 Years Experience
+PMP Certification is required`,
+      contactEmail: "career@acimotors.com",
+      logoUrl: defaultLogoUrl,
+      cornerLogoUrl: "VH_Logo.jpg"
+    };
+
+    const companyNameInput = document.getElementById("companyName");
+    const jobTitleInput = document.getElementById("jobTitle");
+    const jobDescriptionInput = document.getElementById("jobDescription");
+    const contactEmailInput = document.getElementById("contactEmailInput");
+    const logoUploadInput = document.getElementById("logoUpload");
+    const resetBtn = document.getElementById("resetBtn");
+
+    const poster = document.getElementById("poster");
+    const brandName = document.getElementById("brandName");
+    const jobTitlePreview = document.getElementById("jobTitlePreview");
+    const requirementsList = document.getElementById("requirementsList");
+    const cornerLogo = document.getElementById("cornerLogo");
+    const brandLogo = document.getElementById("brandLogo");
+    const megaphoneImage = document.getElementById("megaphoneImage");
+    const contactEmail = document.getElementById("contactEmail");
+
+    let uploadedLogoUrl = "";
+
+    function renderRequirements(text) {
+      requirementsList.replaceChildren();
+
+      const lines = text
+        .replace(/\\n/g, "\n")
+        .split(/\n+/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+
+      const safeLines = lines.length ? lines : ["Add job requirements"];
+
+      safeLines.forEach((line) => {
+        const item = document.createElement("li");
+        item.textContent = line;
+        requirementsList.appendChild(item);
+      });
+    }
+
+    function updateLengthClasses(company, jobTitle) {
+      brandName.classList.toggle("is-long", company.length > 18);
+      jobTitlePreview.classList.toggle("is-medium", jobTitle.length > 18 && jobTitle.length <= 28);
+      jobTitlePreview.classList.toggle("is-long", jobTitle.length > 28);
+    }
+
+    function syncPreview() {
+      const company = companyNameInput.value.trim() || "Company Name";
+      const jobTitle = jobTitleInput.value.trim() || "Job Title";
+      const email = contactEmailInput.value.trim() || defaults.contactEmail;
+
+      brandName.textContent = company;
+      jobTitlePreview.textContent = jobTitle;
+      contactEmail.textContent = email;
+      contactEmail.title = email;
+
+      renderRequirements(jobDescriptionInput.value);
+      updateLengthClasses(company, jobTitle);
+    }
+
+    function revokeUploadedLogo() {
+      if (uploadedLogoUrl) {
+        URL.revokeObjectURL(uploadedLogoUrl);
+        uploadedLogoUrl = "";
+      }
+    }
+
+    companyNameInput.addEventListener("input", syncPreview);
+    jobTitleInput.addEventListener("input", syncPreview);
+    jobDescriptionInput.addEventListener("input", syncPreview);
+    contactEmailInput.addEventListener("input", syncPreview);
+
+    logoUploadInput.addEventListener("change", () => {
+      const file = logoUploadInput.files?.[0];
+      if (!file) return;
+
+      if (!file.type.startsWith("image/")) {
+        logoUploadInput.value = "";
+        return;
+      }
+
+      revokeUploadedLogo();
+      uploadedLogoUrl = URL.createObjectURL(file);
+      brandLogo.src = uploadedLogoUrl;
+    });
+
+    resetBtn.addEventListener("click", () => {
+      companyNameInput.value = defaults.companyName;
+      jobTitleInput.value = defaults.jobTitle;
+      jobDescriptionInput.value = defaults.jobDescription;
+      contactEmailInput.value = defaults.contactEmail;
+      logoUploadInput.value = "";
+
+      revokeUploadedLogo();
+      brandLogo.src = defaults.logoUrl;
+      cornerLogo.src = defaults.cornerLogoUrl;
+      syncPreview();
+    });
+
+    function applyImageFallback(image, label) {
+      image.addEventListener("error", () => {
+        const parent = image.parentElement;
+        if (!parent) return;
+
+        image.remove();
+        parent.classList.add("image-fallback");
+        parent.textContent = label;
+        parent.setAttribute("aria-label", `${label} image is missing`);
+      }, { once: true });
+    }
+
+    applyImageFallback(cornerLogo, "LOGO");
+
+    megaphoneImage.addEventListener("error", () => {
+      const wrapper = megaphoneImage.closest(".megaphone-wrap");
+      if (wrapper) wrapper.hidden = true;
+    }, { once: true });
+
+    if ("ResizeObserver" in window) {
+      const posterObserver = new ResizeObserver((entries) => {
+        const width = entries[0]?.contentRect.width;
+        if (width) poster.style.setProperty("--u", `${width / 100}px`);
+      });
+
+      posterObserver.observe(poster);
+    }
+
+    brandLogo.src = defaults.logoUrl;
+    syncPreview();
+  </script>
+</body>
+</html>
