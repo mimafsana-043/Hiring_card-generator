@@ -191,6 +191,30 @@
       box-shadow: 0 10px 22px rgba(24, 166, 187, 0.22);
     }
 
+    .secondary {
+      color: var(--text);
+      background: rgba(36, 52, 71, 0.08);
+      box-shadow: inset 0 0 0 1px rgba(36, 52, 71, 0.08);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.65;
+      transform: none;
+    }
+
+    .download-status {
+      min-height: 18px;
+      margin: 10px 2px 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .download-status.is-error {
+      color: #b42318;
+    }
+
     .poster-shell {
       width: 100%;
       min-height: calc(100dvh - clamp(20px, 3.4vw, 48px));
@@ -465,6 +489,15 @@
       margin-top: calc(var(--u) * 1.05);
     }
 
+    .poster.is-exporting .requirements ul {
+      overflow: hidden;
+      scrollbar-width: none;
+    }
+
+    .poster.is-exporting .requirements ul::-webkit-scrollbar {
+      display: none;
+    }
+
     .card-bottom {
       flex: 0 0 auto;
       padding-top: calc(var(--u) * 1.25);
@@ -652,8 +685,10 @@ PMP Certification is required</textarea>
       </div>
 
       <div class="button-row">
-        <button class="primary" id="resetBtn" type="button">Reset Defaults</button>
+        <button class="primary" id="downloadBtn" type="button">Download Job Card</button>
+        <button class="secondary" id="resetBtn" type="button">Reset Defaults</button>
       </div>
+      <div class="download-status" id="downloadStatus" role="status" aria-live="polite"></div>
     </section>
 
     <section class="poster-shell" aria-label="Responsive poster preview">
@@ -698,6 +733,7 @@ PMP Certification is required</textarea>
     </section>
   </main>
 
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script>
     const defaultLogoSvg = `
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
@@ -724,7 +760,9 @@ PMP Certification is required`,
     const jobDescriptionInput = document.getElementById("jobDescription");
     const contactEmailInput = document.getElementById("contactEmailInput");
     const logoUploadInput = document.getElementById("logoUpload");
+    const downloadBtn = document.getElementById("downloadBtn");
     const resetBtn = document.getElementById("resetBtn");
+    const downloadStatus = document.getElementById("downloadStatus");
 
     const poster = document.getElementById("poster");
     const brandName = document.getElementById("brandName");
@@ -800,6 +838,112 @@ PMP Certification is required`,
       uploadedLogoUrl = URL.createObjectURL(file);
       brandLogo.src = uploadedLogoUrl;
     });
+
+    function setDownloadStatus(message = "", isError = false) {
+      downloadStatus.textContent = message;
+      downloadStatus.classList.toggle("is-error", isError);
+    }
+
+    function waitForImage(image) {
+      if (!image || image.complete) return Promise.resolve();
+
+      return new Promise((resolve) => {
+        image.addEventListener("load", resolve, { once: true });
+        image.addEventListener("error", resolve, { once: true });
+      });
+    }
+
+    function createDownloadName() {
+      const company = companyNameInput.value.trim() || "company";
+      const role = jobTitleInput.value.trim() || "job-card";
+      const safeName = `${company}-${role}`
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 70);
+
+      return `${safeName || "job-card"}.png`;
+    }
+
+    async function downloadPoster() {
+      if (typeof html2canvas !== "function") {
+        setDownloadStatus("Download library could not load. Check your internet connection and try again.", true);
+        return;
+      }
+
+      downloadBtn.disabled = true;
+      downloadBtn.textContent = "Preparing PNG...";
+      setDownloadStatus("Creating a high-resolution 1600 × 1600 PNG...");
+
+      try {
+        syncPreview();
+
+        if (document.fonts?.ready) {
+          await document.fonts.ready;
+        }
+
+        await Promise.all(
+          Array.from(poster.querySelectorAll("img")).map(waitForImage)
+        );
+
+        const posterWidth = poster.getBoundingClientRect().width;
+        const outputSize = 1600;
+        const scale = Math.max(1, outputSize / posterWidth);
+
+        const requirementsScrollTop = requirementsList.scrollTop;
+        requirementsList.scrollTop = 0;
+        poster.classList.add("is-exporting");
+
+        const canvas = await html2canvas(poster, {
+          backgroundColor: null,
+          scale,
+          useCORS: true,
+          allowTaint: false,
+          logging: false,
+          imageTimeout: 15000,
+          width: posterWidth,
+          height: posterWidth,
+          scrollX: 0,
+          scrollY: 0
+        });
+
+        requirementsList.scrollTop = requirementsScrollTop;
+        poster.classList.remove("is-exporting");
+
+        const finalCanvas = document.createElement("canvas");
+        finalCanvas.width = outputSize;
+        finalCanvas.height = outputSize;
+
+        const context = finalCanvas.getContext("2d");
+        context.drawImage(canvas, 0, 0, outputSize, outputSize);
+
+        const blob = await new Promise((resolve) => finalCanvas.toBlob(resolve, "image/png", 1));
+        if (!blob) throw new Error("PNG generation failed");
+
+        const downloadUrl = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = downloadUrl;
+        link.download = createDownloadName();
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+
+        window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+        setDownloadStatus("PNG downloaded successfully.");
+      } catch (error) {
+        console.error(error);
+        poster.classList.remove("is-exporting");
+        setDownloadStatus(
+          "Download failed. Run the page from your deployed website or a local server, then try again.",
+          true
+        );
+      } finally {
+        downloadBtn.disabled = false;
+        downloadBtn.textContent = "Download Job Card";
+      }
+    }
+
+    downloadBtn.addEventListener("click", downloadPoster);
 
     resetBtn.addEventListener("click", () => {
       companyNameInput.value = defaults.companyName;
